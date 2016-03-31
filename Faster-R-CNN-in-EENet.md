@@ -35,68 +35,77 @@ Add those directories to corresponding paths in your `.bash_profile` or `.bashrc
 
 While we are at it, I added OpenCV and Boost as well. Log out-in so they take effect.
 
-2. Install Caffe
-----------------
+2. Install Faster R-CNN
+-----------------------
 
-    git clone https://github.com/tambetm/caffe.git
-    cd caffe
+    git clone --recursive https://github.com/rbgirshick/py-faster-rcnn.git
+    cd py-faster-rcnn/lib
+    make
+    cd ../caffe-faster-rcnn
     cp Makefile.config.example Makefile.config
 
 Now change following lines in Makefile.config:
 
-1.  Comment out lines 26-27:
-        #             -gencode arch=compute_50,code=sm_50 \
-        #             -gencode arch=compute_50,code=compute_50
+1. Comment in line 5:
+    USE_CUDNN := 1
 
-2.  To make use of Intel Math Library for faster matrix operations change lines 33, 37 and 38:
-        BLAS := mkl
-        ...
-        BLAS_INCLUDE := /opt/intel/mkl/include
-        BLAS_LIB := /opt/intel/mkl/lib
+2. Change CUDA home on line 28:
 
-3.  Change line 48 to point to Numpy installation in your virtualenv **sandbox**:
+    CUDA_DIR := /opt/cuda-6.0
+
+3.  Comment out lines 39-40:
+    #             -gencode arch=compute_50,code=sm_50 \
+    #             -gencode arch=compute_50,code=compute_50
+
+4.  To make use of Intel Math Library for faster matrix operations change lines 46 and 50-51:
+    BLAS := mkl
+    ...
+    BLAS_INCLUDE := /opt/intel/mkl/include
+    BLAS_LIB := /opt/intel/mkl/lib
+
+Alternatively you may use Atlas library:
+
+    BLAS := atlas
+    ...
+    BLAS_INCLUDE := /usr/include/atlas-x86_64-sse3/
+    BLAS_LIB := /usr/lib64/atlas-sse3/
+
+To my knowledge the difference is minor, but I would be happy to receive some benchmarking results.
+
+5. Change line 65 to point to Numpy installation in your virtualenv **sandbox**:
                       $(HOME)/sandbox/lib64/python2.7/site-packages/numpy/core/include
 
-4.  Add protobuf and OpenCV directories to library and include paths at lines 62-63:
+6. Enable Python layers on line 87:
+
+    WITH_PYTHON_LAYER := 1
+
+7.  Add protobuf, gflags, OpenCV and Boost directories to library and include paths at lines 90-91:
         INCLUDE_DIRS := $(PYTHON_INCLUDE) $(HOME)/include /usr/local/include /opt/opencv-2.4.10/include
         LIBRARY_DIRS := $(PYTHON_LIB) $(HOME)/lib /usr/local/lib /usr/lib /opt/opencv-2.4.10/lib 
 
-    **NB!** Protobuf includes and libraries must go **before** `/usr/local`!!!
+    **NB!** Protobuf and gflags includes and libraries must go **before** `/usr/local`!!!
 
-In addition you need to change the line 228 in Makefile to:
+Then compile as usual:
 
-            LIBRARIES += boost_thread-mt stdc++
+    make all -j8
+    make pycaffe
 
-Then it is useful to push compilation to cluster nodes:
+Faster R-CNN test scripts are broken, so these don't seem to work:
 
-    srun --cpus-per-task=8 make all -j8
-    srun --cpus-per-task=8 make test -j8
-    srun --gres=gpu:1 --constraint=K20 make runtest
-    srun make pycaffe
+    make test -j8
+    make runtest
 
 3. Testing the installation
 ---------------------------
 
-Activate Python virtualenv and install missing dependencies:
+Activate Python virtualenv and install dependencies:
 
     source ~/sandbox/bin/activate
-    pip install jinja2
-    pip install tornado
-    pip install pyzmq
-    pip install jsonschema
-    pip install ipython
-    pip install matplotlib
-    pip install protobuf
-    pip install pyyaml
-    pip install scikit-image
+    pip install cython
+    pip install easydict
 
-Then run IPython notebook on GPU server, without browser and listening all interfaces:
+Then run demo on one of the GPU nodes:
 
-    cd examples
-    srun --gres=gpu:1 --constraint=K20 ipython notebook --no-browser --ip='*'
+    srun --partition=gpu --gres=gpu:1 --constraint=K20 ./tools/demo.py
 
-Now you have to figure out, on which node your code runs. Use `squeue` command in other windo
-
-pandoc 1.17.0.3
-
-© 2013–2015 John MacFarlane
+The demo runs through, but doesn't open the windows with detection results. Probably the code has to be modified to save results to file instead.
